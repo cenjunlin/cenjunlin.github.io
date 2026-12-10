@@ -76,8 +76,9 @@
 <a href="#backend">数值辅助 CppFlow</a>
 <a href="#mx">McGovern–Xiao 方法及取舍</a>
 <a href="#results">配对实验与失败前缀</a>
+<a href="#path-length">法兰轨迹长度及计算</a>
 <a href="#timing">规划耗时分析</a>
-<a href="#resources">文献与实验数据索引</a>
+<a href="#resources">参考文献</a>
 </nav>
 </section>
 <section id="animation">
@@ -1463,6 +1464,291 @@
 </table>
 </div>
 <p>在这四件、三个种子及规定预算下，数值辅助 CppFlow 的完整通过数更高；圆形凸罩显示 MX 也能以较短时间取得相同覆盖。姿态平滑在水滴形工件上确实延长了可行前缀，尚未把失败转为整件成功。修复的 8 次来自主任务失败子集，应与原任务 12 对结果分开解释。</p>
+<h3 id="path-length">已保存轨迹的处理段、转移段与总长度</h3>
+<p>在覆盖与完整成功数之外，还需区分机器人沿表面处理时的移动量与关断处理后的转移开销。下表按每件三个种子汇总已保存轨迹，给出均值 ± 样本标准差；失败尝试仅统计已经找到的可行前缀。</p>
+<div class="table-scroll" role="region" aria-label="表 4 · 已保存法兰轨迹长度（含失败前缀），可横向滚动" tabindex="0">
+<table>
+<caption>表 4 · 已保存法兰轨迹长度（含失败前缀）</caption>
+<thead>
+<tr>
+<th scope="col">工件</th>
+<th scope="col">方法</th>
+<th scope="col">处理长度 m</th>
+<th scope="col">转移长度 m</th>
+<th scope="col">总长度 m</th>
+<th scope="col">完整成功数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">工件1</th>
+<td>CppFlow</td>
+<td>2.602 ± 0.000</td>
+<td>2.197 ± 0.000</td>
+<td>4.799 ± 0.000</td>
+<td>3/3</td>
+</tr>
+<tr>
+<th scope="row">工件1</th>
+<td>MC参考</td>
+<td>0.205 ± 0.007</td>
+<td>0.000 ± 0.000</td>
+<td>0.205 ± 0.007</td>
+<td>0/3</td>
+</tr>
+<tr>
+<th scope="row">工件2</th>
+<td>CppFlow</td>
+<td>2.904 ± 0.000</td>
+<td>0.894 ± 0.000</td>
+<td>3.798 ± 0.000</td>
+<td>3/3</td>
+</tr>
+<tr>
+<th scope="row">工件2</th>
+<td>MC参考</td>
+<td>2.904 ± 0.000</td>
+<td>0.894 ± 0.000</td>
+<td>3.798 ± 0.000</td>
+<td>3/3</td>
+</tr>
+<tr>
+<th scope="row">工件3</th>
+<td>CppFlow</td>
+<td>2.988 ± 0.000</td>
+<td>1.328 ± 0.000</td>
+<td>4.316 ± 0.000</td>
+<td>3/3</td>
+</tr>
+<tr>
+<th scope="row">工件3</th>
+<td>MC参考</td>
+<td>1.363 ± 1.407</td>
+<td>0.763 ± 0.489</td>
+<td>2.126 ± 1.896</td>
+<td>1/3</td>
+</tr>
+<tr>
+<th scope="row">工件4</th>
+<td>CppFlow</td>
+<td>2.562 ± 0.000</td>
+<td>1.220 ± 0.000</td>
+<td>3.781 ± 0.000</td>
+<td>3/3</td>
+</tr>
+<tr>
+<th scope="row">工件4</th>
+<td>MC参考</td>
+<td>0.160 ± 0.000</td>
+<td>0.267 ± 0.014</td>
+<td>0.427 ± 0.014</td>
+<td>0/3</td>
+</tr>
+</tbody>
+</table>
+</div>
+<figure>
+<a href="assets/images/table4_flange_path_length.png" target="_blank" rel="noopener">
+<img src="assets/images/table4_flange_path_length.png" alt="表4：四工件两种方法的处理段、转移段及总法兰轨迹长度，含失败前缀" loading="lazy" decoding="async">
+</a>
+<figcaption>新增轨迹长度统计原图。MC参考对应本文 MX；CppFlow 对应数值辅助 CppFlow。点击可查看原图。</figcaption>
+</figure>
+<h4>从加密关节回放到法兰空间长度</h4>
+<p>设已保存轨迹的加密采样关节向量为 q̂<sub>j</sub>，共 M 个点。独立正运动学给出法兰原点在机器人基坐标系下的位置 p̂<sub>j</sub>。本表直接读取已保存的独立加密 FK 结果，不重新运行规划或 FK；将相邻法兰位置的欧氏距离相加，得到曲线弧长的折线近似，单位为米。</p>
+<div class="equation">
+<p class="equation-label">法兰位置与加密区间长度</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+<mrow>
+<msub>
+<mover>
+<mi>p</mi>
+<mo>^</mo>
+</mover>
+<mi>j</mi>
+</msub>
+<mo>=</mo>
+<mrow>
+<mi>pos</mi>
+<mrow>
+<mo>(</mo>
+<mrow>
+<mi>FK</mi>
+<mrow>
+<mo>(</mo>
+<msub>
+<mover>
+<mi>q</mi>
+<mo>^</mo>
+</mover>
+<mi>j</mi>
+</msub>
+<mo>)</mo>
+</mrow>
+</mrow>
+<mo>)</mo>
+</mrow>
+</mrow>
+</mrow>
+</math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+<mrow>
+<msub>
+<mi>Δℓ</mi>
+<mi>j</mi>
+</msub>
+<mo>=</mo>
+<msub>
+<mrow>
+<mo>‖</mo>
+<mrow>
+<msub>
+<mover>
+<mi>p</mi>
+<mo>^</mo>
+</mover>
+<mi>j</mi>
+</msub>
+<mo>−</mo>
+<msub>
+<mover>
+<mi>p</mi>
+<mo>^</mo>
+</mover>
+<mi>j−1</mi>
+</msub>
+</mrow>
+<mo>‖</mo>
+</mrow>
+<mn>2</mn>
+</msub>
+</mrow>
+</math>
+</div>
+<p>以下将加密采样编号取为 j = 0, …, M−1。令 c<sub>j</sub> ∈ {0,1} 表示第 j 个加密点的 processing 标记。每个区间按<strong>终点</strong>标记归类：c<sub>j</sub> = 1 时记入处理段，否则记入转移段，与既有验收器一致。</p>
+<div class="equation">
+<p class="equation-label">处理段、转移段及总法兰长度</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+<mrow>
+<msub>
+<mi>L</mi>
+<mi>处理</mi>
+</msub>
+<mo>=</mo>
+<mrow>
+<munderover>
+<mo>∑</mo>
+<mrow>
+<mi>j</mi>
+<mo>=</mo>
+<mn>1</mn>
+</mrow>
+<mrow>
+<mi>M</mi>
+<mo>−</mo>
+<mn>1</mn>
+</mrow>
+</munderover>
+<mrow>
+<msub>
+<mi>c</mi>
+<mi>j</mi>
+</msub>
+<msub>
+<mi>Δℓ</mi>
+<mi>j</mi>
+</msub>
+</mrow>
+</mrow>
+</mrow>
+</math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+<mrow>
+<msub>
+<mi>L</mi>
+<mi>转移</mi>
+</msub>
+<mo>=</mo>
+<mrow>
+<munderover>
+<mo>∑</mo>
+<mrow>
+<mi>j</mi>
+<mo>=</mo>
+<mn>1</mn>
+</mrow>
+<mrow>
+<mi>M</mi>
+<mo>−</mo>
+<mn>1</mn>
+</mrow>
+</munderover>
+<mrow>
+<mrow>
+<mo>(</mo>
+<mrow>
+<mn>1</mn>
+<mo>−</mo>
+<msub>
+<mi>c</mi>
+<mi>j</mi>
+</msub>
+</mrow>
+<mo>)</mo>
+</mrow>
+<msub>
+<mi>Δℓ</mi>
+<mi>j</mi>
+</msub>
+</mrow>
+</mrow>
+</mrow>
+</math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+<mrow>
+<msub>
+<mi>L</mi>
+<mi>总</mi>
+</msub>
+<mo>=</mo>
+<mrow>
+<mrow>
+<munderover>
+<mo>∑</mo>
+<mrow>
+<mi>j</mi>
+<mo>=</mo>
+<mn>1</mn>
+</mrow>
+<mrow>
+<mi>M</mi>
+<mo>−</mo>
+<mn>1</mn>
+</mrow>
+</munderover>
+<msub>
+<mi>Δℓ</mi>
+<mi>j</mi>
+</msub>
+</mrow>
+<mo>=</mo>
+<msub>
+<mi>L</mi>
+<mi>处理</mi>
+</msub>
+<mo>+</mo>
+<msub>
+<mi>L</mi>
+<mi>转移</mi>
+</msub>
+</mrow>
+</mrow>
+</math>
+</div>
+<p>处理段对应虚拟喷涂开启的路径；转移段包含抬升、跨条带移动和重新接近等关断路径。重复保存的边端点若位置相同，其距离贡献为零。只累加最终选定的轨迹，不累加候选分支、回溯搜索尝试和重复碰撞检查；纯姿态旋转若法兰原点不动，对这里的空间长度贡献为零。</p>
+<h4>跨种子的汇总与解读</h4>
+<p>对处理、转移和总长度分别用三个种子的数值计算算术平均及样本标准差；标准差公式分母为 K−1，本表 K = 3，计算方式与前述跨种子统计相同。0.000 是保留三位小数后的结果，不意味着所有种子完全一致。均值分别舍入后，处理长度与转移长度之和可能与总长度末位不同。</p>
+<aside>失败前缀较短，只说明该次搜索未走完全程，不能据此认定方法得到了更短的完整覆盖路径。工件三 MX 的 2.126 ± 1.896 m 混合了两次失败前缀和一次成功全程；应结合 1/3 完整成功数解读。</aside>
+<p>工件二两种方法都完整通过，总长度均约 3.798 m；在共同的目标条带下，完整轨迹长度接近。工件四本表的 3.781 m 来自加密 FK 回放，而前文几何任务表的 3.779 m 是输入目标路点的折线长度，两者采样与定义不同。关节空间长度以 rad 表示，也不能与这里以 m 表示的法兰空间长度混用。以上均为离线虚拟轨迹，不代表真实机械臂已执行的里程，也不能直接换算喷涂节拍。</p>
 <h3 id="timing">5.2　主任务与姿态修复各花了多少时间？</h3>
 <div class="timing-def">
 <p>
@@ -1718,7 +2004,7 @@
 <p>线搜索 FK 占 37.67%，计算当前或最终残差的 FK 占 15.97%，两类 FK 合计 53.64%；雅可比计算及种子传播占 17.63%，求解 7×7 线性方程占 0.52%。本表分母是四次插桩重放的候选生成总耗时，未运行 DP 和 LM；其百分比仅用于解释候选生成内部的成本。</p>
 </section>
 <section id="resources" class="chapter">
-<h2>文献与实验数据索引</h2>
+<h2>参考文献</h2>
 <p class="reference-entry">[1] Barrett Ames、Jeremy Morgan、George Konidaris。《IKFlow: Generating Diverse Inverse Kinematics Solutions》。IEEE Robotics and Automation Letters，2022 年 7 月，第 7 卷第 3 期，7177–7184 页。　DOI <a href="https://doi.org/10.1109/LRA.2022.3181374">10.1109/LRA.2022.3181374</a>
 </p>
 <p class="reference-entry">[2] Jeremy Morgan、David Millard、Gaurav S. Sukhatme。《CppFlow: Generative Inverse Kinematics for Efficient and Robust Cartesian Path Planning》。2024 IEEE International Conference on Robotics and Automation（ICRA）论文集，2024 年 5 月，日本横滨，12279–12285 页。　DOI <a href="https://doi.org/10.1109/ICRA57147.2024.10611724">10.1109/ICRA57147.2024.10611724</a>
@@ -1729,16 +2015,6 @@
 </p>
 <p class="reference-entry">[5] Sean McGovern、Jing Xiao。《A General Approach for Constrained Robotic Coverage Path Planning on 3D Freeform Surfaces》。IEEE Transactions on Automation Science and Engineering，2024 年 10 月，第 21 卷第 4 期，5546–5557 页。　DOI <a href="https://doi.org/10.1109/TASE.2023.3313228">10.1109/TASE.2023.3313228</a>
 </p>
-<p>IKFlow: Generating Diverse Inverse Kinematics Solutions。原论文与开源入口见 IKFlow/README.md；公开预训练权重迁移和完整单点评价见 docs/fr3_pretrained_transfer.md、docs/ikflow_precision_recovery.md。</p>
-<p>CppFlow: Generative Inverse Kinematics for Efficient and Robust Cartesian Path Planning。论文文件 CPPFlow/03_CppFlow_ICRA2024.pdf；原代码复用边界和迁移复测见 docs/cppflow_implementation.md、docs/cppflow_migration_results.md。</p>
-<p>Schneyer，Segmentation and Coverage Planning of Freeform Geometries for Robotic Surface Finishing；Guan 与 Chen，Trajectory Planning Method Based on Transitional Segment Optimization of Spray Painting Robot on Complex-Free Surface。两文的逐项适配见 docs/schneyer_guan_adaptation.md。</p>
-<p>McGovern 与 Xiao，A General Approach for Constrained Robotic Coverage Path Planning on 3D Freeform Surfaces，DOI <a href="https://doi.org/10.1109/TASE.2023.3313228">10.1109/TASE.2023.3313228</a>。全文收录于 paper/，对照协议及修复结果见 docs/mcgovern_cppflow_comparison.md。</p>
-<p>模型名称与形状参数：seam_benchmark/convex_benchmark/geometry.py。OBJ 到 STL 的对应关系见 diagnostics/surface_planning/make_assets.py。图 1 采用工件概念图 seam_benchmark/results/workpiece_concepts/workpiece_concepts.png。</p>
-<p>几何和覆盖：results/surface_planning/final_geometry/ 的逐件 geometry.json、cartesian_path.csv。轨迹长度由法兰点坐标直接累加；模型尺寸由输入网格包围盒换算。</p>
-<p>数值后端四件集成结果：results/numerical_cppflow_integration/summary.json。正式逐种子配置、指标、失败和修复数据：results/mcgovern_cppflow_comparison/PROTOCOL.txt、metrics.csv。</p>
-<p>新增图表来源：results/paper_tables_20261210/paper_tables.zip（表 1–3）。表格数据见包内 table_data.json，源实验与生成脚本见 manifest.json。</p>
-<p>指标实现入口：surface_planning/coverage.py（采样、足迹与面积权重），surface_planning/queries.py（可见性），diagnostics/backend_decision/audit.py（节点与加密关节回放），diagnostics/mcgovern_comparison/summarize.py（关节指标和误差分位数），diagnostics/mcgovern_metrics/coverage_supplement.py（失败前缀覆盖），visualization/paper_tables.py（三张表的统计口径）。</p>
-<p>路径说明：以 IKFlow/、CPPFlow/、seam_benchmark/ 开头的路径相对于工作区，其余均相对于 FR3-IKFlow-CppFlow/。</p>
 </section>
 </main>
 <footer>

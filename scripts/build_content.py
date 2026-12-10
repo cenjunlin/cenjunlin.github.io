@@ -61,15 +61,34 @@ def render_table(rows,title):
  return '<div class="table-scroll" role="region" aria-label="'+H(title)+'，可横向滚动" tabindex="0"><table><caption>'+H(title)+'</caption><thead><tr>'+''.join('<th scope="col">'+prose(c)+'</th>' for c in rows[0])+'</tr></thead><tbody>'+''.join('<tr>'+''.join('<th scope="row">'+prose(c)+'</th>' if j==0 else '<td>'+prose(c)+'</td>' for j,c in enumerate(r))+'</tr>' for r in rows[1:])+'</tbody></table></div>'
 stat=json.loads((ROOT/'assets/table-data.json').read_text())
 statistics={105:[('table1',['工件','方法','活动面覆盖 %（均值 ± 标准差）','特征带覆盖 %（均值 ± 标准差）','整任务成功数'],'失败前缀覆盖与整任务成功')],117:[('table2_CPP',['工件','候选生成 s','DP 与连接认证 s','LM s','其余 s','合计 s'],'CppFlow 分阶段平均规划时间'),('table2_MC',['工件','固定搜索 s','全部修复搜索 s','其余 s','完整流程 s'],'MX 分阶段平均耗时')],121:[('table3',['运算类别','工件一 s','工件二 s','工件三 s','工件四 s','加权占比 %'],'数值候选生成内部运算耗时')]}
+# The length table uses dense independent FK samples, rather than target nodes.
+length_data=json.loads((ROOT/'assets/path-length-data.json').read_text())['table4']
+delta_length=var('Δℓ','j')
+def bounded_sum(a):
+ return row(tag('munderover',op('∑'),row(v('j'),op('='),num(1)),row(v('M'),op('−'),num(1))),a)
+length_section='<h3 id="path-length">已保存轨迹的处理段、转移段与总长度</h3>'
+length_section+='<p>在覆盖与完整成功数之外，还需区分机器人沿表面处理时的移动量与关断处理后的转移开销。下表按每件三个种子汇总已保存轨迹，给出均值 ± 样本标准差；失败尝试仅统计已经找到的可行前缀。</p>'
+length_section+=render_table([['工件','方法','处理长度 m','转移长度 m','总长度 m','完整成功数']]+length_data,'表 4 · 已保存法兰轨迹长度（含失败前缀）')
+length_section+='<figure><a href="assets/images/table4_flange_path_length.png" target="_blank" rel="noopener"><img src="assets/images/table4_flange_path_length.png" alt="表4：四工件两种方法的处理段、转移段及总法兰轨迹长度，含失败前缀" loading="lazy" decoding="async"></a><figcaption>新增轨迹长度统计原图。MC参考对应本文 MX；CppFlow 对应数值辅助 CppFlow。点击可查看原图。</figcaption></figure>'
+length_section+='<h4>从加密关节回放到法兰空间长度</h4><p>设已保存轨迹的加密采样关节向量为 q̂<sub>j</sub>，共 M 个点。独立正运动学给出法兰原点在机器人基坐标系下的位置 p̂<sub>j</sub>。本表直接读取已保存的独立加密 FK 结果，不重新运行规划或 FK；将相邻法兰位置的欧氏距离相加，得到曲线弧长的折线近似，单位为米。</p>'
+length_section+=math('法兰位置与加密区间长度',eq(hat('p','j'),fun('pos',fun('FK',hat('q','j')))),eq(delta_length,norm(row(hat('p','j'),op('−'),hat('p','j−1')))))
+length_section+='<p>以下将加密采样编号取为 j = 0, …, M−1。令 c<sub>j</sub> ∈ {0,1} 表示第 j 个加密点的 processing 标记。每个区间按<strong>终点</strong>标记归类：c<sub>j</sub> = 1 时记入处理段，否则记入转移段，与既有验收器一致。</p>'
+length_section+=math('处理段、转移段及总法兰长度',eq(var('L','处理'),bounded_sum(row(var('c','j'),delta_length))),eq(var('L','转移'),bounded_sum(row(par(row(num(1),op('−'),var('c','j'))),delta_length))),eq(var('L','总'),row(bounded_sum(delta_length),op('='),var('L','处理'),op('+'),var('L','转移'))))
+length_section+='<p>处理段对应虚拟喷涂开启的路径；转移段包含抬升、跨条带移动和重新接近等关断路径。重复保存的边端点若位置相同，其距离贡献为零。只累加最终选定的轨迹，不累加候选分支、回溯搜索尝试和重复碰撞检查；纯姿态旋转若法兰原点不动，对这里的空间长度贡献为零。</p>'
+length_section+='<h4>跨种子的汇总与解读</h4><p>对处理、转移和总长度分别用三个种子的数值计算算术平均及样本标准差；标准差公式分母为 K−1，本表 K = 3，计算方式与前述跨种子统计相同。0.000 是保留三位小数后的结果，不意味着所有种子完全一致。均值分别舍入后，处理长度与转移长度之和可能与总长度末位不同。</p>'
+length_section+='<aside>失败前缀较短，只说明该次搜索未走完全程，不能据此认定方法得到了更短的完整覆盖路径。工件三 MX 的 2.126 ± 1.896 m 混合了两次失败前缀和一次成功全程；应结合 1/3 完整成功数解读。</aside>'
+length_section+='<p>工件二两种方法都完整通过，总长度均约 3.798 m；在共同的目标条带下，完整轨迹长度接近。工件四本表的 3.781 m 来自加密 FK 回放，而前文几何任务表的 3.779 m 是输入目标路点的折线长度，两者采样与定义不同。关节空间长度以 rad 表示，也不能与这里以 m 表示的法兰空间长度混用。以上均为离线虚拟轨迹，不代表真实机械臂已执行的里程，也不能直接换算喷涂节拍。</p>'
+
 article=[]; current_section=False; paragraph_count=0
 for i,e in enumerate(body):
- if i<11 or i in skip:continue
+ if i<11 or i in skip or i>=131:continue
+ if i==113:article.append(length_section)
  if i in headings:
   ident,level=headings[i]
   if level==2:
    if current_section:article.append('</section>')
    article.append('<section id="'+ident+'" class="chapter">');current_section=True
-  article.append(f'<h{level}'+(' id="'+ident+'"' if level==3 else '')+'>'+H(text(e))+f'</h{level}>');continue
+  article.append(f'<h{level}'+(' id="'+ident+'"' if level==3 else '')+'>'+H('参考文献' if i==125 else text(e))+f'</h{level}>');continue
  if i in formulas:article.append(formulas[i]);continue
  if e.tag=='{'+W+'}tbl':
   rows=[['\n'.join(text(p) for p in c.findall('w:p',NS)) for c in tr.findall('w:tc',NS)] for tr in e.findall('w:tr',NS)]
@@ -95,7 +114,7 @@ if current_section:article.append('</section>')
 old=(ROOT/'index.html').read_text(); head=old.split('<body>')[0]
 header='''<a class="skip" href="#main">跳至正文</a><header><a class="brand" href="index.html"><span class="mark">FR3</span> CENJUNLIN <span class="brand-sub">/ ROBOTICS</span></a><nav aria-label="主导航"><a href="#approach">方法</a><a href="#geometry">任务与指标</a><a href="#results">实验对照</a><a href="#animation">交互回放</a></nav></header>'''
 hero='''<main id="main"><section class="hero"><div class="hero-copy"><p class="eyebrow">FR3 · SURFACE COVERAGE PLANNING</p><h1>FR3 机器人<br><em>曲面喷涂覆盖路径规划</em></h1><p class="lead">从生成式逆运动学到四种工件的离线对照实验</p><p>从单点逆解出发，连接全路径选路、表面覆盖和独立回放验收。逐章呈现方法机制、FR3 迁移边界、覆盖公式与配对实验。</p><div class="actions"><a class="button" href="#approach">阅读完整研究内容</a><a class="button secondary" href="replay/">打开交互动画</a></div><p class="meta">研究专题 · 依据最新版专题汇报完整整理 · 2026.12.10</p></div><div class="hero-visual"><a href="replay/" aria-label="打开 FR3 四工件交互动画"><img src="assets/images/robot-replay.png" alt="FR3 沿工件执行离线覆盖路径的回放截图" fetchpriority="high"></a><p>点击进入交互回放。截图为中途进度，非最终覆盖成绩。</p></div></section><div class="metrics"><div><strong>4</strong><span>参数化研究工件</span></div><div><strong>12 / 12</strong><span>数值辅助 CppFlow 完整通过</span></div><div><strong>4 / 12</strong><span>MX 固定任务完整通过</span></div><div><strong>≥99.8861%</strong><span>CppFlow 最低回放面积覆盖</span></div></div>'''
-intro='<section id="overview"><p class="eyebrow">RESEARCH OVERVIEW</p><h2>先看清问题，再逐层验证。</h2>'+''.join('<p>'+prose(text(body[i]))+'</p>' for i in (2,3))+'<aside>'+prose(text(body[10]))+'</aside><nav class="toc" aria-label="研究内容目录"><a href="#approach">单点逆解与连续轨迹</a><a href="#transfer">FR3 迁移与验证</a><a href="#geometry">四工件与条带生成</a><a href="#evaluation">覆盖、误差与插值公式</a><a href="#backend">数值辅助 CppFlow</a><a href="#mx">McGovern–Xiao 方法及取舍</a><a href="#results">配对实验与失败前缀</a><a href="#timing">规划耗时分析</a><a href="#resources">文献与实验数据索引</a></nav></section>'
+intro='<section id="overview"><p class="eyebrow">RESEARCH OVERVIEW</p><h2>先看清问题，再逐层验证。</h2>'+''.join('<p>'+prose(text(body[i]))+'</p>' for i in (2,3))+'<aside>'+prose(text(body[10]))+'</aside><nav class="toc" aria-label="研究内容目录"><a href="#approach">单点逆解与连续轨迹</a><a href="#transfer">FR3 迁移与验证</a><a href="#geometry">四工件与条带生成</a><a href="#evaluation">覆盖、误差与插值公式</a><a href="#backend">数值辅助 CppFlow</a><a href="#mx">McGovern–Xiao 方法及取舍</a><a href="#results">配对实验与失败前缀</a><a href="#path-length">法兰轨迹长度及计算</a><a href="#timing">规划耗时分析</a><a href="#resources">参考文献</a></nav></section>'
 animation='''<section id="animation"><p class="eyebrow">INTERACTIVE REPLAY</p><h2>亲自查看机械臂如何沿工件扫掠。</h2><p>切换四种工件，播放或暂停动画，拖动进度观察覆盖累积。可旋转、缩放视角，查看目标与实际法兰轨迹、表面覆盖变色、虚拟覆盖域及七轴关节角。</p><div class="actions"><a class="button" href="replay/">启动四工件交互动画</a><button type="button" class="button secondary" id="loadReplay" aria-controls="replayFrame" aria-expanded="false">在本页加载动画</button></div><p class="note">动画约 19 MB，含内嵌 FR3 模型、轨迹、覆盖数据及渲染引擎；按需加载，首次打开可能稍慢，需要支持 WebGL 的浏览器。桌面端查看更方便。</p><div id="replayFrame" class="replay-frame" hidden></div><div class="columns"><div><h3>操作方式</h3><p>鼠标拖动旋转，滚轮缩放，Shift + 拖动或右键平移。空格控制播放；进度条支持回退；视角按钮可切换全局、工件近景与俯视。</p></div><div><h3>数据与演示边界</h3><p>动画使用 numerical_cppflow_integration 的已验收 LM 轨迹，属于集成测试数据；正文误差、步长及耗时采用三个种子的正式复测统计，两组数值不应混用。演示按路点进度播放，速度档位不代表机器人执行速度；虚拟粒子不代表漆膜沉积。</p></div></div></section>'''
 footer='<footer><span>CENJUNLIN / ROBOTICS RESEARCH</span><a href="#main">返回顶部</a><a href="https://github.com/cenjunlin/cenjunlin.github.io">网站源码</a></footer>'
 (ROOT/'index.html').write_text(head+'<body>'+header+hero+intro+animation+''.join(article)+'</main>'+footer+'<script src="assets/replay-loader.js" defer></script></body></html>')
